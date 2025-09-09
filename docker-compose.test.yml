@@ -1,0 +1,206 @@
+# Docker Compose for Testing Arcadia DEX
+# Author: CONTINUOUS_INTEGRATION_MANAGER
+# Version: 1.0.0
+
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres-test:
+    image: postgres:14
+    environment:
+      POSTGRES_DB: arcadia_test
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_test_data:/var/lib/postgresql/data
+      - ./config/dex-database-schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis Cache
+  redis-test:
+    image: redis:7
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Backend API
+  backend-test:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3000"
+    environment:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@postgres-test:5432/arcadia_test
+      REDIS_URL: redis://redis-test:6379
+      JWT_SECRET: test-secret-key
+      ARCADIA_TESTNET_RPC: https://testnet.arcadia.su:8080
+      ARCADIA_MAINNET_RPC: https://api.arcadia.su:8080
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+      redis-test:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    command: npm run dev
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Frontend
+  frontend-test:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3002:3000"
+    environment:
+      REACT_APP_API_URL: http://localhost:3001
+      REACT_APP_WS_URL: ws://localhost:3001
+      REACT_APP_ARCADIA_RPC: https://testnet.arcadia.su:8080
+    depends_on:
+      - backend-test
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    command: npm start
+
+  # Telegram Bot
+  telegram-bot-test:
+    build:
+      context: ./telegram-bot
+      dockerfile: Dockerfile
+    environment:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@postgres-test:5432/arcadia_test
+      REDIS_URL: redis://redis-test:6379
+      TELEGRAM_BOT_TOKEN: test-token
+      API_URL: http://backend-test:3000
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+      redis-test:
+        condition: service_healthy
+      backend-test:
+        condition: service_healthy
+    volumes:
+      - ./telegram-bot:/app
+      - /app/node_modules
+    command: npm run dev
+
+  # Test Runner
+  test-runner:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@postgres-test:5432/arcadia_test
+      REDIS_URL: redis://redis-test:6379
+      JWT_SECRET: test-secret-key
+      ARCADIA_TESTNET_RPC: https://testnet.arcadia.su:8080
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+      redis-test:
+        condition: service_healthy
+      backend-test:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    command: npm test
+
+  # Integration Test Runner
+  integration-test-runner:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@postgres-test:5432/arcadia_test
+      REDIS_URL: redis://redis-test:6379
+      JWT_SECRET: test-secret-key
+      ARCADIA_TESTNET_RPC: https://testnet.arcadia.su:8080
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+      redis-test:
+        condition: service_healthy
+      backend-test:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    command: npm run test:integration
+
+  # Contract Test Runner
+  contract-test-runner:
+    build:
+      context: ./contracts
+      dockerfile: Dockerfile
+    environment:
+      ARCADIA_TESTNET_RPC: https://testnet.arcadia.su:8080
+      PRIVATE_KEY: test-private-key
+    volumes:
+      - ./contracts:/app
+      - /app/node_modules
+    command: npm test
+
+  # Load Testing
+  load-test:
+    image: grafana/k6:latest
+    volumes:
+      - ./tests/load:/scripts
+    command: k6 run /scripts/load-test.js
+    depends_on:
+      - backend-test
+      - frontend-test
+
+  # Monitoring
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3003:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards
+      - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources
+
+volumes:
+  postgres_test_data:
+  grafana_data:
+
+networks:
+  default:
+    name: arcadia-dex-test

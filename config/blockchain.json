@@ -1,0 +1,86 @@
+{
+  "networks": {
+    "ethereum": {
+      "chainId": 1,
+      "name": "Ethereum Mainnet",
+      "rpcUrl": "https://mainnet.infura.io/v3/YOUR_PROJECT_ID",
+      "explorer": "https://etherscan.io",
+      "nativeCurrency": {
+        "name": "Ether",
+        "symbol": "ETH",
+        "decimals": 18
+      }
+    },
+    "ethereum_testnet": {
+      "chainId": 5,
+      "name": "Ethereum Goerli Testnet",
+      "rpcUrl": "https://goerli.infura.io/v3/YOUR_PROJECT_ID",
+      "explorer": "https://goerli.etherscan.io",
+      "nativeCurrency": {
+        "name": "Goerli Ether",
+        "symbol": "ETH",
+        "decimals": 18
+      }
+    },
+    "bsc": {
+      "chainId": 56,
+      "name": "Binance Smart Chain",
+      "rpcUrl": "https://bsc-dataseed.binance.org/",
+      "explorer": "https://bscscan.com",
+      "nativeCurrency": {
+        "name": "BNB",
+        "symbol": "BNB",
+        "decimals": 18
+      }
+    },
+    "polygon": {
+      "chainId": 137,
+      "name": "Polygon",
+      "rpcUrl": "https://polygon-rpc.com/",
+      "explorer": "https://polygonscan.com",
+      "nativeCurrency": {
+        "name": "MATIC",
+        "symbol": "MATIC",
+        "decimals": 18
+      }
+    }
+  },
+  "contracts": {
+    "exchange": {
+      "address": "0x0000000000000000000000000000000000000000",
+      "abi": [],
+      "networks": ["ethereum", "bsc", "polygon"]
+    },
+    "tokens": {
+      "USDT": {
+        "ethereum": "0xdAC17F958D2ee523a2206206994597C13D831ec7",
+        "bsc": "0x55d398326f99059fF775485246999027B3197955",
+        "polygon": "0xc2132D05D31c914a87C6611C10748AEb04B58e8F",
+        "decimals": 6
+      },
+      "USDC": {
+        "ethereum": "0xA0b86a33E6441b8C4C8C0C4C8C0C4C8C0C4C8C0C",
+        "bsc": "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d",
+        "polygon": "0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174",
+        "decimals": 6
+      },
+      "WETH": {
+        "ethereum": "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
+        "decimals": 18
+      }
+    }
+  },
+  "settings": {
+    "minDepositAmount": "0.001",
+    "minWithdrawalAmount": "0.01",
+    "tradingFeePercentage": 0.1,
+    "withdrawalFeePercentage": 0.05,
+    "maxDailyWithdrawal": "1000",
+    "confirmationBlocks": {
+      "ethereum": 12,
+      "bsc": 3,
+      "polygon": 30
+    }
+  }
+}
+
